@@ -417,6 +417,18 @@ def _coerce_value(raw: str) -> Any:
         return raw
 
 
+def _coerce_bool(key: str, value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        low = value.lower()
+        if low == "true":
+            return True
+        if low == "false":
+            return False
+    raise ValueError(f"{key} must be a boolean, got {value!r}")
+
+
 def _load_recursive(path: Path, children: tuple[Path, ...], done: set[Path]) -> dict[str, Any]:
     resolved = path.resolve()
     if resolved in children:
@@ -456,6 +468,9 @@ def load_config(path: Path | str, overrides: list[str] | None = None) -> dict[st
     unknown = sorted(set(cfg) - KNOWN_KEYS)
     if unknown:
         raise ValueError(f"Unknown config keys in {path}: {unknown}")
+    for key in BOOL_FLAGS:
+        if key in cfg:
+            cfg[key] = _coerce_bool(key, cfg[key])
     if not cfg.get("run_name"):
         cfg["run_name"] = Path(path).stem
     return cfg
@@ -471,7 +486,7 @@ def config_to_cli_args(cfg: dict[str, Any]) -> list[str]:
             continue
         argv.extend([flag, str(val)])
     for k, flag in BOOL_FLAGS.items():
-        if bool(cfg.get(k, False)):
+        if k in cfg and _coerce_bool(k, cfg[k]):
             argv.append(flag)
     return argv
 

@@ -52,6 +52,26 @@ def test_config_rejects_unknown_key(tmp_path: Path):
         load_config(bad)
 
 
+def test_config_boolean_flags_validate_values(tmp_path: Path):
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text("run_name: test\nnesterov: \"false\"\n", encoding="utf-8")
+    cfg = load_config(cfg_path)
+    assert cfg["nesterov"] is False
+    assert "--nesterov" not in config_to_cli_args(cfg)
+
+    cfg_path.write_text("run_name: test\nnesterov: \"true\"\n", encoding="utf-8")
+    cfg = load_config(cfg_path)
+    assert cfg["nesterov"] is True
+    assert "--nesterov" in config_to_cli_args(cfg)
+
+    cfg_path.write_text("run_name: test\nnesterov: \"maybe\"\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="nesterov"):
+        load_config(cfg_path)
+
+    with pytest.raises(ValueError, match="nesterov"):
+        config_to_cli_args({"run_name": "test", "nesterov": "maybe"})
+
+
 def test_sgd_optimizer_param_groups(monkeypatch):
     torch = pytest.importorskip("torch")
     pytest.importorskip("timm")
